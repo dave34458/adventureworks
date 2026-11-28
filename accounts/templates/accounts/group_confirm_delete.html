@@ -1,0 +1,5 @@
+{% extends "reporting/base.html" %}{% block content %}
+<h2>Delete role: {{ group.name }}?</h2>
+<p class="muted">This cannot be undone.</p>
+<form method="post">{% csrf_token %}<button>Yes, delete</button> <a href="{% url 'group_permissions' %}">cancel</a></form>
+{% endblock %}

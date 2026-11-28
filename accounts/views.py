@@ -14,9 +14,71 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from reporting.models import AuditLog
 
-from .forms import AccountForm, DepartmentUserForm, EmailAuthenticationForm
+from .forms import AccountForm, DepartmentUserForm, EmailAuthenticationForm, RoleForm
 from .models import User
-from .roles import ADMIN_ROLE, DEPARTMENT_TABS, ROLE_CHOICES, ROLE_KINDS
+from .roles import (
+    ADMIN_ROLE,
+    DEPARTMENT_TABS,
+    ROLE_KINDS,
+    department_roles,
+    role_choices,
+)
+
+
+def _department_users(department):
+    """Non-admin users whose custom or built-in role belongs to this department."""
+    roles = department_roles(department, include_admins=False).values_list("name", flat=True)
+    admin_groups = Group.objects.filter(permissions__codename="manage_department_users")
+    return User.objects.filter(
+        groups__name__in=roles, is_superuser=False).exclude(
+            groups__in=admin_groups).distinct()
+
+
+def _audit_departments(request):
+    """Departments the signed-in user can open, derived from tab access permissions."""
+    return [name for name, tab in DEPARTMENT_TABS.items()
+            if request.user.has_perm(f"reporting.access_{tab.replace('-', '_')}")]
+
+
+def _audit_scope(request):
+    """Audit-log label and queryset scoped to the user's reporting tabs."""
+    departments = _audit_departments(request)
+    if not departments:
+        raise PermissionDenied
+    codenames = [f"access_{DEPARTMENT_TABS[name].replace('-', '_')}"
+                 for name in departments]
+    roles = Group.objects.filter(
+        permissions__codename__in=codenames).values_list("name", flat=True).distinct()
+    label = _departments_label(departments)
+    return label, AuditLog.objects.filter(user__groups__name__in=roles).distinct()
+
+
+def _departments_label(departments):
+    return departments[0] if len(departments) == 1 else "Assigned departments"
+
+
+def _managed_departments(request):
+    """Departments where this non-superuser may manage users."""
+    if not request.user.has_perm("reporting.manage_department_users"):
+        raise PermissionDenied
+    departments = _audit_departments(request)
+    if not departments:
+        raise PermissionDenied
+    return departments
+
+
+def _managed_users(departments):
+    pks = set()
+    for department in departments:
+        pks.update(_department_users(department).values_list("pk", flat=True))
+    return User.objects.filter(pk__in=pks).distinct()
+
+
+def _managed_roles(departments):
+    choices = {}
+    for department in departments:
+        choices.update(dict(role_choices(department)))
+    return sorted(choices.items())
 
 
 @login_required
@@ -50,14 +112,9 @@ def department_users(request):
     if global_view:
         department, users = "All departments", User.objects.all()
     else:
-        group_names = set(request.user.groups.values_list("name", flat=True))
-        department = next(
-            (name for name in DEPARTMENT_TABS if f"{name} Admin" in group_names), None)
-        if not department:
-            raise PermissionDenied
-        roles = [f"{department} {kind}" for kind in ("Manager", "Supervisor", "Employee")]
-        users = User.objects.filter(groups__name__in=roles, is_superuser=False).exclude(
-            groups__name__in=[f"{name} Admin" for name in DEPARTMENT_TABS]).distinct()
+        departments = _managed_departments(request)
+        department = _departments_label(departments)
+        users = _managed_users(departments)
     columns = [("Email", "email"), ("First name", "first_name"),
                ("Last name", "last_name"), ("Role", "role"), ("Status", "status")]
     q, col = request.GET.get("q", "").strip(), request.GET.get("col", "")
@@ -97,20 +154,14 @@ def department_users(request):
 @login_required
 def department_user_form(request, pk=None):
     if request.user.is_superuser:
-        department, roles = "All departments", ROLE_CHOICES
+        department, roles = "All departments", role_choices()
         instance = get_object_or_404(User, pk=pk) if pk is not None else User()
     else:
-        group_names = set(request.user.groups.values_list("name", flat=True))
-        department = next(
-            (name for name in DEPARTMENT_TABS if f"{name} Admin" in group_names), None)
-        if not department:
-            raise PermissionDenied
-        roles = [(f"{department} {kind}", kind)
-                 for kind in ("Manager", "Supervisor", "Employee")]
-        users = User.objects.filter(
-            groups__name__in=[role for role, _ in roles], is_superuser=False).exclude(
-                groups__name__in=[f"{name} Admin" for name in DEPARTMENT_TABS]).distinct()
-        instance = get_object_or_404(users, pk=pk) if pk is not None else User()
+        departments = _managed_departments(request)
+        department = _departments_label(departments)
+        roles = _managed_roles(departments)
+        instance = get_object_or_404(
+            _managed_users(departments), pk=pk) if pk is not None else User()
     if request.method == "POST":
         form = DepartmentUserForm(
             request.POST, instance=instance, department=department, roles=roles)
@@ -155,15 +206,8 @@ def department_user_deactivate(request, pk):
     if request.user.is_superuser:
         user = get_object_or_404(User, pk=pk)
     else:
-        group_names = set(request.user.groups.values_list("name", flat=True))
-        department = next(
-            (name for name in DEPARTMENT_TABS if f"{name} Admin" in group_names), None)
-        if not department:
-            raise PermissionDenied
-        roles = [f"{department} {kind}" for kind in ("Manager", "Supervisor", "Employee")]
-        users = User.objects.filter(groups__name__in=roles, is_superuser=False).exclude(
-            groups__name__in=[f"{name} Admin" for name in DEPARTMENT_TABS]).distinct()
-        user = get_object_or_404(users, pk=pk)
+        departments = _managed_departments(request)
+        user = get_object_or_404(_managed_users(departments), pk=pk)
     if request.method == "GET":
         return render(request, "accounts/user_deactivate_confirm.html", {
             "account": user, "title": "Deactivate user",
@@ -187,15 +231,11 @@ def department_audit(request):
     if request.user.is_superuser:
         department, logs = "All departments", AuditLog.objects.select_related("user")
     else:
-        group_names = set(request.user.groups.values_list("name", flat=True))
-        department = next(
-            (name for name in DEPARTMENT_TABS if f"{name} Admin" in group_names), None)
-        if not department:
+        if not (request.user.has_perm("reporting.manage_department_users")
+                or request.user.has_perm("reporting.view_auditlog")):
             raise PermissionDenied
-        audit_roles = [f"{department} {kind}" for kind in
-                       ("Manager", "Supervisor", "Employee", "Admin")]
-        logs = AuditLog.objects.filter(
-            user__groups__name__in=audit_roles).select_related("user").distinct()
+        department, logs = _audit_scope(request)
+        logs = logs.select_related("user")
     columns = [("When", "created_at"), ("User", "username"), ("Action", "action"),
                ("Record", "object_repr"), ("Changes", "changes")]
     query, col = request.GET.get("q", "").strip(), request.GET.get("col", "")
@@ -230,15 +270,11 @@ def department_audit_detail(request, pk):
     if request.user.is_superuser:
         log = get_object_or_404(AuditLog, pk=pk)
     else:
-        group_names = set(request.user.groups.values_list("name", flat=True))
-        department = next(
-            (name for name in DEPARTMENT_TABS if f"{name} Admin" in group_names), None)
-        if not department:
+        if not (request.user.has_perm("reporting.manage_department_users")
+                or request.user.has_perm("reporting.view_auditlog")):
             raise PermissionDenied
-        audit_roles = [f"{department} {kind}" for kind in
-                       ("Manager", "Supervisor", "Employee", "Admin")]
-        log = get_object_or_404(
-            AuditLog.objects.filter(user__groups__name__in=audit_roles).distinct(), pk=pk)
+        _, logs = _audit_scope(request)
+        log = get_object_or_404(logs, pk=pk)
     return render(request, "accounts/audit_detail.html", {
         "log": log,
         "changes_pretty": json.dumps(log.changes, indent=2, ensure_ascii=False, default=str),
@@ -247,11 +283,56 @@ def department_audit_detail(request, pk):
 
 
 @login_required
+def group_create(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    form = RoleForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        group = form.save()
+        AuditLog.objects.create(
+            user=request.user, username=request.user.get_username(), action="create",
+            model="Group", object_pk=str(group.pk), object_repr=group.name,
+            changes={"name": [None, group.name]},
+            ip_address=request.META.get("REMOTE_ADDR"))
+        messages.success(request, f"Created role {group.name}. Choose its permissions.")
+        return redirect("group_permission_edit", pk=group.pk)
+    return render(request, "accounts/group_form.html", {
+        "form": form, "title": "Add role",
+    })
+
+
+@login_required
+def group_delete(request, pk):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    group = get_object_or_404(Group, pk=pk)
+    name = group.name
+    active_users = group.user_set.filter(is_active=True).count()
+    if active_users:
+        messages.error(
+            request, f"Cannot delete {name}: {active_users} active user(s) still assigned.")
+        return redirect("group_permissions")
+    if request.method == "POST":
+        AuditLog.objects.create(
+            user=request.user, username=request.user.get_username(), action="delete",
+            model="Group", object_pk=str(group.pk), object_repr=name,
+            changes={"name": [name, None]}, ip_address=request.META.get("REMOTE_ADDR"))
+        group.delete()
+        messages.success(request, f"Deleted role {name}.")
+        return redirect("group_permissions")
+    return render(request, "accounts/group_confirm_delete.html", {
+        "group": group, "title": "Delete role",
+    })
+
+
+@login_required
 def group_permissions(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     groups = Group.objects.all().annotate(
-        permission_count=Count("permissions")).order_by("name")
+        permission_count=Count("permissions", distinct=True),
+        active_user_count=Count("user", filter=Q(user__is_active=True), distinct=True),
+    ).order_by("name")
     return render(request, "accounts/group_permissions.html", {
         "groups": groups, "title": "Manage Permissions",
     })

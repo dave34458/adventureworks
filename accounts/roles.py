@@ -19,10 +19,10 @@ Apply the groups with:
 Admins manage non-admin accounts assigned to their own department roles. Only the
 global Administrator can open the in-app "Group permissions" page and edit groups.
 
-Every role gets its tab's `access_<tab>` permission, read-only access to the tab's
-remaining source tables, and view access to the single `Report` table. Managers also get
-add/change/delete on `Report`; Supervisors and Employees are read-only. Only the global
-Administrator can edit or delete source-table rows.
+Every role gets its tab's `access_<tab>` permission and read-only access to the tab's
+remaining source tables. Managers and Admins also get add/change/delete on `Report`;
+Supervisors and Employees have no `Report` permissions. Only the global Administrator
+can edit or delete source-table rows.
 """
 from django.contrib.auth.models import Group, Permission
 
@@ -54,15 +54,15 @@ ROLE_KINDS = ("Manager", "Supervisor", "Employee", "Admin")
 
 def _scope(tab, kind):
     if kind == "Manager":
-        return {"tabs": [tab], "view": TABLES[tab] + ["Report"],
+        return {"tabs": [tab], "view": TABLES[tab],
                 "add": ["Report"], "change": ["Report"], "delete": ["Report"]}
     if kind == "Supervisor":
-        return {"tabs": [tab], "view": TABLES[tab] + ["Report"],
+        return {"tabs": [tab], "view": TABLES[tab],
                 "change": [], "delete": []}
     if kind == "Employee":
-        return {"tabs": [tab], "view": ["Report"], "change": [], "delete": []}
+        return {"tabs": [tab], "view": [], "change": [], "delete": []}
     if kind == "Admin":
-        return {"tabs": [tab], "view": TABLES[tab] + ["Report"],
+        return {"tabs": [tab], "view": TABLES[tab],
                 "add": ["Report"], "change": ["Report"], "delete": ["Report"],
                 "manage_users": True}
     raise ValueError(f"unknown role kind: {kind}")
@@ -76,6 +76,29 @@ ROLES = {
 
 ADMIN_ROLE = "Administrator"
 ROLE_CHOICES = [(role, role) for role in ROLES] + [(ADMIN_ROLE, ADMIN_ROLE)]
+
+
+def department_roles(department, include_admins=True):
+    """Groups whose tab permission makes them visible to a department.
+
+    Custom roles are included automatically: a role with `access_sales` belongs to
+    Sales, and a role with several access permissions belongs to each of those tabs.
+    """
+    tab = DEPARTMENT_TABS[department].replace("-", "_")
+    groups = Group.objects.filter(permissions__codename=f"access_{tab}")
+    if not include_admins:
+        groups = groups.exclude(permissions__codename="manage_department_users")
+    return groups.order_by("name").distinct()
+
+
+def role_choices(department=None):
+    """Role dropdown choices: one department's roles, or every group for a superuser."""
+    if department:
+        return [(name, name) for name in department_roles(
+            department, include_admins=False).values_list("name", flat=True)]
+    names = Group.objects.exclude(name=ADMIN_ROLE).order_by("name").values_list(
+        "name", flat=True)
+    return [(ADMIN_ROLE, ADMIN_ROLE)] + [(name, name) for name in names]
 
 
 def apply_roles(roles, prune=False):

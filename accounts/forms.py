@@ -80,6 +80,22 @@ class AccountForm(forms.ModelForm):
         return user
 
 
+class RoleForm(forms.ModelForm):
+    """Create a role group; permissions are chosen on the next page."""
+
+    class Meta:
+        model = Group
+        fields = ("name",)
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if name.casefold() == ADMIN_ROLE.casefold():
+            raise forms.ValidationError("That role name is reserved.")
+        if Group.objects.filter(name__iexact=name).exists():
+            raise forms.ValidationError("A role with this name already exists.")
+        return name
+
+
 class DepartmentUserForm(forms.ModelForm):
     """Create or update a user through the in-app manage-users page."""
 

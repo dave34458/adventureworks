@@ -47,6 +47,7 @@ class AuditLog(models.Model):
 
     class Meta:
         db_table = "audit_log"
+        default_permissions = ("view",)
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["model", "object_pk"]), models.Index(fields=["created_at"])]
         verbose_name = "audit record"
@@ -97,6 +98,7 @@ class Report(models.Model):
 
     class Meta:
         db_table = "reports"
+        default_permissions = ("add", "change", "delete")
         ordering = ["-range_end", "-generated_at"]
 
     def __str__(self):
