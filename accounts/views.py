@@ -8,7 +8,8 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Q, TextField
+from django.db.models.functions import Cast
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -250,11 +251,11 @@ def department_audit(request):
         }
         logs = logs.filter(fields[col]) if col in fields else logs.filter(
             Q(*fields.values(), _connector=Q.OR))
-    sort = request.GET.get("sort", "-created_at")
+    sort = request.GET.get("sort", "")
     if sort not in {"created_at", "-created_at", "username", "-username",
                     "action", "-action", "object_repr", "-object_repr"}:
-        sort = "-created_at"
-    logs = logs.order_by(sort, "-created_at")
+        sort = ""
+    logs = logs.order_by(sort or "-created_at", "-created_at")
     page_obj = Paginator(logs, 50).get_page(request.GET.get("page"))
     for log in page_obj:
         log.changes_pretty = json.dumps(log.changes, indent=2, ensure_ascii=False, default=str)
@@ -332,9 +333,31 @@ def group_permissions(request):
     groups = Group.objects.all().annotate(
         permission_count=Count("permissions", distinct=True),
         active_user_count=Count("user", filter=Q(user__is_active=True), distinct=True),
-    ).order_by("name")
+    ).annotate(permission_count_text=Cast("permission_count", TextField()))
+    columns = [("Group", "name", "name"),
+               ("Permissions", "permission_count", "permission_count")]
+    query, col = request.GET.get("q", "").strip(), request.GET.get("col", "")
+    if query:
+        fields = {
+            "name": Q(name__icontains=query),
+            "permission_count": (Q(permission_count_text__icontains=query)
+                                 | Q(permissions__codename__icontains=query)
+                                 | Q(permissions__name__icontains=query)),
+        }
+        groups = groups.filter(fields[col] if col in fields else
+                               fields["name"] | fields["permission_count"])
+    sort = request.GET.get("sort", "")
+    sort_desc = sort.startswith("-")
+    sort = sort.removeprefix("-")
+    sort_fields = {field[2]: field[2] for field in columns}
+    if sort not in sort_fields:
+        sort, sort_desc, order_field = "", False, "name"
+    else:
+        order_field = sort_fields[sort]
+    groups = groups.order_by(("-" if sort_desc else "") + order_field, "pk").distinct()
     return render(request, "accounts/group_permissions.html", {
-        "groups": groups, "title": "Manage Permissions",
+        "groups": groups, "columns": columns, "query": query, "col": col,
+        "sort": sort, "sort_desc": sort_desc, "title": "Manage Permissions",
     })
 
 

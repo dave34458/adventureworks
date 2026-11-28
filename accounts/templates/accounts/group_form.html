@@ -3,5 +3,5 @@
 <form method="post">{% csrf_token %}{{ form.as_p }}
  <button>Create role</button> <a href="{% url 'group_permissions' %}">Cancel</a>
 </form>
-<p class="muted">Permissions are chosen on the next page. A role appears to a department admin when it includes that department's tab access.</p>
+<p class="muted">Permissions are chosen on the next page.</p>
 {% endblock %}
