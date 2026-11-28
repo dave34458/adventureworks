@@ -6,6 +6,7 @@
 <style>
   [hidden]{display:none!important}
   body{font-family:system-ui,sans-serif;margin:0;color:#1d2733;min-height:100vh;display:flex;flex-direction:column}
+  a:visited{color:#0000ee}
  nav.top{position:sticky;top:0;z-index:11000;background:#1f3a5f;padding:.55rem 1rem;display:flex;gap:.5rem 1rem;align-items:center;flex-wrap:wrap;color:#fff}
   nav.top a{color:#fff;text-decoration:none;padding:.2rem 0;max-width:100%;overflow-wrap:anywhere}nav.top a.on{font-weight:600;border-bottom:2px solid #fff}
  nav.top .sp{flex:1}nav.top form{margin:0}nav.top button{background:none;border:0;color:#fff;cursor:pointer;font:inherit;padding:0}
@@ -41,6 +42,7 @@
 .d-cols.d-main{grid-template-columns:minmax(0,5fr) minmax(0,3fr)}
  .d-cols.single{grid-template-columns:1fr}
   .d-cols.equal{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.d-cols.equal-height{align-items:stretch}
 
  .d-cols.equal>:only-child{grid-column:1/-1}
  .d-tops{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}

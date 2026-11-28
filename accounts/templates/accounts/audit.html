@@ -12,7 +12,7 @@
 <th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'username' %}-{% endif %}username">User{% if sort == 'username' %} &#9650;{% elif sort == '-username' %} &#9660;{% endif %}</a></th>
 <th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'action' %}-{% endif %}action">Action{% if sort == 'action' %} &#9650;{% elif sort == '-action' %} &#9660;{% endif %}</a></th>
 <th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'object_repr' %}-{% endif %}object_repr">Record{% if sort == 'object_repr' %} &#9650;{% elif sort == '-object_repr' %} &#9660;{% endif %}</a></th>
-<th>Changes</th><th>Actions</th>
+<th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'changes' %}-{% endif %}changes">Changes{% if sort == 'changes' %} &#9650;{% elif sort == '-changes' %} &#9660;{% endif %}</a></th><th>Actions</th>
 </tr></thead><tbody>
 {% for log in page_obj %}<tr>
  <td>{{ log.created_at|date:"Y-m-d H:i" }}</td><td>{{ log.username }}</td>

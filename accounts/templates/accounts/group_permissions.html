@@ -7,16 +7,19 @@
 {% for label, field, sort_field in columns %}<option value="{{ field }}"{% if field == col %} selected{% endif %}>{{ label }}</option>{% endfor %}
 </select>
 <button>Search</button></form>
-<p class="muted">{{ groups|length }} role{{ groups|length|pluralize }}</p>
+<p class="muted">{{ page_obj.paginator.count }} role{{ page_obj.paginator.count|pluralize }}</p>
 <div class="scroll"><table><thead><tr>
 <th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'name' and not sort_desc %}-{% endif %}name">Group{% if sort == 'name' %}{% if sort_desc %} &#9660;{% else %} &#9650;{% endif %}{% endif %}</a></th>
 <th><a href="?q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={% if sort == 'permission_count' and not sort_desc %}-{% endif %}permission_count">Permissions{% if sort == 'permission_count' %}{% if sort_desc %} &#9660;{% else %} &#9650;{% endif %}{% endif %}</a></th>
 <th>Actions</th>
 </tr></thead><tbody>
-{% for group in groups %}<tr>
+{% for group in page_obj %}<tr>
  <td><a href="{% url 'group_permission_edit' group.pk %}">{{ group.name }}</a></td>
  <td>{{ group.permission_count }}</td>
- <td>{% if group.active_user_count %}<span class="muted">In use ({{ group.active_user_count }})</span>{% else %}<a href="{% url 'group_delete' group.pk %}">Delete</a>{% endif %}</td>
+ <td><a href="{% url 'group_delete' group.pk %}">Delete</a></td>
 </tr>{% empty %}<tr><td colspan="3">{% if query %}No roles match this search.{% else %}No groups available.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
+<p>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&amp;q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={{ sort_param|urlencode }}">prev</a>{% endif %}
+page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&amp;q={{ query|urlencode }}&amp;col={{ col|urlencode }}&amp;sort={{ sort_param|urlencode }}">next</a>{% endif %}</p>
 {% endblock %}

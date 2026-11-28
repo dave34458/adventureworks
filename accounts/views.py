@@ -253,7 +253,8 @@ def department_audit(request):
             Q(*fields.values(), _connector=Q.OR))
     sort = request.GET.get("sort", "")
     if sort not in {"created_at", "-created_at", "username", "-username",
-                    "action", "-action", "object_repr", "-object_repr"}:
+                    "action", "-action", "object_repr", "-object_repr",
+                    "changes", "-changes"}:
         sort = ""
     logs = logs.order_by(sort or "-created_at", "-created_at")
     page_obj = Paginator(logs, 50).get_page(request.GET.get("page"))
@@ -308,18 +309,22 @@ def group_delete(request, pk):
         raise PermissionDenied
     group = get_object_or_404(Group, pk=pk)
     name = group.name
-    active_users = group.user_set.filter(is_active=True).count()
-    if active_users:
-        messages.error(
-            request, f"Cannot delete {name}: {active_users} active user(s) still assigned.")
-        return redirect("group_permissions")
     if request.method == "POST":
+        users = list(group.user_set.filter(is_active=True))
+        for user in users:
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+            AuditLog.objects.create(
+                user=request.user, username=request.user.get_username(), action="update",
+                model="User", object_pk=str(user.pk), object_repr=user.email,
+                changes={"is_active": [True, False]},
+                ip_address=request.META.get("REMOTE_ADDR"))
         AuditLog.objects.create(
             user=request.user, username=request.user.get_username(), action="delete",
             model="Group", object_pk=str(group.pk), object_repr=name,
             changes={"name": [name, None]}, ip_address=request.META.get("REMOTE_ADDR"))
         group.delete()
-        messages.success(request, f"Deleted role {name}.")
+        messages.success(request, f"Deleted role {name}; deactivated {len(users)} user(s).")
         return redirect("group_permissions")
     return render(request, "accounts/group_confirm_delete.html", {
         "group": group, "title": "Delete role",
@@ -332,7 +337,6 @@ def group_permissions(request):
         raise PermissionDenied
     groups = Group.objects.all().annotate(
         permission_count=Count("permissions", distinct=True),
-        active_user_count=Count("user", filter=Q(user__is_active=True), distinct=True),
     ).annotate(permission_count_text=Cast("permission_count", TextField()))
     columns = [("Group", "name", "name"),
                ("Permissions", "permission_count", "permission_count")]
@@ -355,9 +359,11 @@ def group_permissions(request):
     else:
         order_field = sort_fields[sort]
     groups = groups.order_by(("-" if sort_desc else "") + order_field, "pk").distinct()
+    page_obj = Paginator(groups, 50).get_page(request.GET.get("page"))
     return render(request, "accounts/group_permissions.html", {
-        "groups": groups, "columns": columns, "query": query, "col": col,
-        "sort": sort, "sort_desc": sort_desc, "title": "Manage Permissions",
+        "page_obj": page_obj, "columns": columns, "query": query, "col": col,
+        "sort": sort, "sort_desc": sort_desc,
+        "sort_param": ("-" if sort_desc else "") + sort, "title": "Manage Permissions",
     })
 
 

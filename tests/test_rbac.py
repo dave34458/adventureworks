@@ -171,7 +171,7 @@ def test_tc12_global_administrator(open_page):
         expect(heading(page, "Manage Permissions")).to_be_visible()
         assert page.locator("table tbody tr").count() >= 16
         with page.expect_navigation():
-            page.locator("table tbody tr").first.locator("a").click()
+            page.locator("table tbody tr").first.locator("td").first.locator("a").click()
         assert page.locator('input[type="checkbox"][name="permissions"]').count() > 0
         expect(page.get_by_role("button", name="Save permissions")).to_be_visible()
 

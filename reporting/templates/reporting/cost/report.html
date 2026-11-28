@@ -15,7 +15,7 @@
   {% endfor %}
  </section>{% endif %}
 
-  {% if "trend" in visible_panels or "mix" in visible_panels %}<section class="d-cols">
+  {% if "trend" in visible_panels or "mix" in visible_panels %}<section class="d-cols equal-height">
   {% if "trend" in visible_panels %}
   <div class="d-panel">
    <h3>{% if cost_metric == "margin" %}Gross margin trend{% else %}Cost trends and comparisons{% endif %}</h3>
