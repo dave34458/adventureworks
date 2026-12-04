@@ -1,6 +1,6 @@
 from playwright.sync_api import expect
 
-from tests.config import ADMIN_EMAIL, BASE_URL
+from tests.config import ADMIN_EMAIL, ADMIN_PASSWORD, BASE_URL
 from tests.helpers import expect_login_redirect, visit
 
 PROTECTED = [
@@ -27,7 +27,9 @@ def test_tc01_authentication(open_page):
         expect(page.locator(".msg.error")).to_have_text("Wrong email or password.")
         assert "/login/" in page.url
 
-        page.locator('button[data-demo-email="admin@example.com"]').click()
+        page.locator('#login-form input[name="username"]').fill(ADMIN_EMAIL)
+        page.locator('#login-form input[name="password"]').fill(ADMIN_PASSWORD)
+        page.locator("#login-form button").click()
         page.wait_for_url("**/dashboard/")
         nav = page.locator("nav.top")
         for label in [

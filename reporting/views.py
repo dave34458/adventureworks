@@ -20,7 +20,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
+from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_cookie
 from django.views.generic import DeleteView, DetailView, ListView, UpdateView
 
 from . import services
@@ -74,6 +76,8 @@ def privacy(request):
 
 
 @login_required
+@cache_control(private=True, max_age=300)
+@vary_on_cookie
 def dashboard(request):
     return _respond(request, services.dashboard(request))
 

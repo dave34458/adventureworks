@@ -2,6 +2,24 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load optional local configuration from .env. Existing process environment
+# variables take precedence, which is useful for deployment overrides.
+ENV_FILE = BASE_DIR / ".env"
+if ENV_FILE.is_file():
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, separator, value = line.partition("=")
+        key = key.strip()
+        if not separator or not key:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '\"'):
+            value = value[1:-1]
+        os.environ.setdefault(key, value)
+
 IS_DEPLOYMENT = bool(os.environ.get("K_SERVICE"))
 
 if IS_DEPLOYMENT:
@@ -26,16 +44,31 @@ else:
     DEBUG = True
     ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
     CSRF_TRUSTED_ORIGINS = []
+    # Local connection can use Windows Authentication (default) or SQL login.
+    DB_AUTH = os.environ.get("DB_AUTH", "windows").strip().lower()
+    DB_EXTRA_PARAMS = "TrustServerCertificate=yes"
+    if DB_AUTH == "windows":
+        DB_EXTRA_PARAMS += ";Trusted_Connection=yes"
+        DB_USER = ""
+        DB_PASSWORD = ""
+    elif DB_AUTH == "sql":
+        DB_USER = os.environ.get("DB_USER", "")
+        DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
+        if not DB_USER or not DB_PASSWORD:
+            raise RuntimeError("DB_AUTH=sql requires DB_USER and DB_PASSWORD.")
+    else:
+        raise RuntimeError("DB_AUTH must be either 'windows' or 'sql'.")
+
     DATABASES = {"default": {
         "ENGINE": "aw_project.db_backend",
-        "NAME": "AdventureWorks2025",
-        "HOST": "localhost",
-        "PORT": "",
-        "USER": "",
-        "PASSWORD": "",
+        "NAME": os.environ.get("DB_NAME", "AdventureWorks2025"),
+        "HOST": os.environ.get("DB_HOST", "localhost"),
+        "PORT": os.environ.get("DB_PORT", ""),
+        "USER": DB_USER,
+        "PASSWORD": DB_PASSWORD,
         "OPTIONS": {
             "driver": "ODBC Driver 18 for SQL Server",
-            "extra_params": "TrustServerCertificate=yes;Trusted_Connection=yes",
+            "extra_params": DB_EXTRA_PARAMS,
         },
     }}
 

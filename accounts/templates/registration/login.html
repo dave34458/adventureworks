@@ -1,18 +1,10 @@
 {% extends "reporting/base.html" %}{% load static %}{% block extra_head %}<style>
  .lcard{text-align:center}
- .lcard{width:min(900px,100%)}
+ .lcard{width:min(420px,100%)}
  .lcard img{margin:0 auto .8rem}
  .lcard form label{display:block;text-align:left;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem;color:#5f6b79}
  .lcard form input[type=email],.lcard form input[type=password]{width:100%;box-sizing:border-box}
- .demo{margin-top:1rem;border-top:1px solid #edf1f6;padding-top:.8rem;text-align:left;font-size:.8rem}
- .demo h3{margin:.2rem 0 .35rem;color:#1f3a5f;font-size:.95rem}
- .demo-admin{margin:.6rem 0}
- .demo-matrix{width:100%;table-layout:fixed;font-size:.75rem}
- .demo-matrix th:first-child{width:6.5rem}
- .demo-matrix th,.demo-matrix td{padding:.3rem .25rem;text-align:center;overflow-wrap:anywhere}
- .demo-matrix tbody th{text-align:left}
- .demo-matrix button{width:100%;padding:.35rem .1rem;font:inherit;font-size:.7rem}
- @media(max-width:520px){.lcard{padding:1rem}.demo-matrix{font-size:.68rem}.demo-matrix th:first-child{width:5.2rem}.demo-matrix button{font-size:.62rem}}
+ @media(max-width:520px){.lcard{padding:1rem}}
 </style>{% endblock %}{% block content %}
 <div class="lw"><div class="lcard">
  <img src="{% static 'reporting/favicon.svg' %}" alt="Adventureworks Reporting System" width="48" height="48">
@@ -23,28 +15,5 @@
   <input type="hidden" name="next" value="{{ next }}">
   <button>Log in</button>
  </form>
- <section class="demo">
-  <h3>Try a demo account</h3>
-  {% if demo_admin %}<div class="demo-admin"><button type="button" data-demo-email="{{ demo_admin.email }}" data-demo-password="admin">Global Administrator</button></div>{% endif %}
-  <div class="scroll"><table class="demo-matrix">
-   <thead><tr><th scope="col">Department</th>{% for kind in role_kinds %}<th scope="col">{{ kind }}</th>{% endfor %}</tr></thead>
-   <tbody>
-    {% for row in demo_matrix %}<tr>
-     <th scope="row">{{ row.department }}</th>
-     {% for role in row.roles %}<td>{% if role.user %}<button type="button" data-demo-email="{{ role.email }}" data-demo-password="{{ role.password }}" aria-label="Log in as {{ row.department }} {{ role.kind }}">Log in</button>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
-    </tr>{% endfor %}
-   </tbody>
-  </table></div>
- </section>
 </div></div>
-<script>
-document.querySelectorAll("[data-demo-email]").forEach(button => {
- button.addEventListener("click", () => {
-  const form = document.getElementById("login-form");
-  form.elements.namedItem("username").value = button.dataset.demoEmail;
-  form.elements.namedItem("password").value = button.dataset.demoPassword;
-  form.requestSubmit();
- });
-});
-</script>
 {% endblock %}
