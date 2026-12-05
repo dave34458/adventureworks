@@ -50,15 +50,41 @@ These instructions assume Windows 10/11, PowerShell, Python 3.12, and a local SQ
    python manage.py runserver
    ```
 
-9. In a browser, open `http://127.0.0.1:8000/`. Sign in with the demo administrator credentials: **Email:** `admin@example.com`; **Password:** `admin`.
+9. In a browser, open `http://127.0.0.1:8000/`. Sign in with any account in [Demo accounts](#demo-accounts). The global administrator is **Email:** `admin@example.com`; **Password:** `admin`.
 
 If sign-in fails, confirm the seed command completed. If pages show a database error, confirm the backup restored successfully as `AdventureWorks2025` and that the SQL Server service and ODBC Driver 18 are installed.
+
+## Demo accounts
+
+`seed_users` creates one account per department role. For department accounts, the email local part and the password are the same. The global administrator uses `admin@example.com` / `admin`. The department `Admin` role manages users for its own department; it is not the global Administrator.
+
+| Department | Role | Email | Password |
+| --- | --- | --- | --- |
+| Global | Administrator | `admin@example.com` | `admin` |
+| Sales | Manager | `sales.manager@example.com` | `sales.manager` |
+| Sales | Supervisor | `sales.supervisor@example.com` | `sales.supervisor` |
+| Sales | Employee | `sales.employee@example.com` | `sales.employee` |
+| Sales | Department Admin | `sales.admin@example.com` | `sales.admin` |
+| Marketing | Manager | `marketing.manager@example.com` | `marketing.manager` |
+| Marketing | Supervisor | `marketing.supervisor@example.com` | `marketing.supervisor` |
+| Marketing | Employee | `marketing.employee@example.com` | `marketing.employee` |
+| Marketing | Department Admin | `marketing.admin@example.com` | `marketing.admin` |
+| Finance | Manager | `finance.manager@example.com` | `finance.manager` |
+| Finance | Supervisor | `finance.supervisor@example.com` | `finance.supervisor` |
+| Finance | Employee | `finance.employee@example.com` | `finance.employee` |
+| Finance | Department Admin | `finance.admin@example.com` | `finance.admin` |
+| Production | Manager | `production.manager@example.com` | `production.manager` |
+| Production | Supervisor | `production.supervisor@example.com` | `production.supervisor` |
+| Production | Employee | `production.employee@example.com` | `production.employee` |
+| Production | Department Admin | `production.admin@example.com` | `production.admin` |
+
+Department access: Sales opens Sales, Marketing opens Customer Profile, Finance opens Revenue and Loss, and Production opens Cost. These are demo credentials; do not reuse them in a production deployment. If a department demo password no longer works, run `python manage.py seed_users --reset`.
 
 ## Published application
 
 The project is configured for Google Cloud Run. Public inspection URL: [https://adventureworks-684706088653.us-central1.run.app/](https://adventureworks-684706088653.us-central1.run.app/).
 
-Demo administrator login: **Email:** `admin@example.com`; **Password:** `admin`.
+Use any account from [Demo accounts](#demo-accounts). The global administrator is **Email:** `admin@example.com`; **Password:** `admin`.
 
 ## Live Cloud Run
 
